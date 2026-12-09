@@ -1,25 +1,23 @@
+
 package com.arpit.agentdev.dto.response;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.arpit.agentdev.model.enums.ModelProvider;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class ChatResponse {
+public record ChatResponse(
 
-    private Long conversationId;
+        String requestId,
 
-    private String userMessage;
+        String response,
 
-    private String reply;
+        String modelUsed,
 
-    private String modelProvider;
+        ModelProvider provider,
 
-    private LocalDateTime timestamp;
+        Instant createdAt,
+
+        TokenUsageResponse tokenUsage
+
+) {
 }

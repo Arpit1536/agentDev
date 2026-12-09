@@ -1,24 +1,16 @@
+
 package com.arpit.agentdev.dto.request;
 
-import com.arpit.agentdev.enums.ModelProvider;
+import com.arpit.agentdev.model.enums.AiTaskType;
 import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.Size;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class ChatRequest {
+public record ChatRequest(
 
-    @NotBlank(message = "message must not be blank")
-    private String message;
+        @NotBlank(message = "Message cannot be empty")
+        @Size(max = 10000, message = "Message is too long")
+        String message,
 
-    private String systemPrompt;
+        AiTaskType taskType
 
-    private ModelProvider provider;
-
-    private Long projectId;
-}
+) {}

@@ -1,6 +1,6 @@
 package com.arpit.agentdev.config;
 
-import com.arpit.agentdev.enums.ModelProvider;
+import com.arpit.agentdev.model.enums.ModelProvider;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
