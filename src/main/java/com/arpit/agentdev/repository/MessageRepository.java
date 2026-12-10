@@ -1,13 +1,17 @@
+
 package com.arpit.agentdev.repository;
 
-import com.arpit.agentdev.model.Message;
+import com.arpit.agentdev.model.entity.Message;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.UUID;
 
-public interface MessageRepository extends JpaRepository<Message, Long> {
+public interface MessageRepository
+        extends JpaRepository<Message, UUID> {
 
-    List<Message> findByConversationIdOrderByCreatedAtAsc(Long conversationId);
-
-    long countByConversationId(Long conversationId);
+    List<Message> findByConversation_IdOrderByCreatedAtAsc(
+            UUID conversationId
+    );
 }
