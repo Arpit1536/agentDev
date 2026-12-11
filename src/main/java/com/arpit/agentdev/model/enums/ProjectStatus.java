@@ -1,4 +1,4 @@
-package com.arpit.agentdev.enums;
+package com.arpit.agentdev.model.enums;
 
 public enum ProjectStatus {
     DRAFT,
