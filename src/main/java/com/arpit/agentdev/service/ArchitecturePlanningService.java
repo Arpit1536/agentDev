@@ -87,7 +87,9 @@ public class ArchitecturePlanningService {
         ChatRequest chatRequest = new ChatRequest(
                 architecturePrompt,
                 AiTaskType.ARCHITECTURE_PLANNING,
-                requirementSession.conversationId()
+                null  // ISOLATION : This means architecture planning will
+                // start with a clean conversation instead of loading all 16 messages
+                // from requirement analysis.
         );
 
         // Step 6: Generate architecture using existing AI service
