@@ -66,11 +66,29 @@ public class AiService {
         log.info("Received task type: {}", taskType);
         log.info("Selected AI model: {}", selectedModel);
 
-        // Step 3: Get the appropriate system prompt
+        // Step 3: Select output token limit based on task complexity
+        int maxOutputTokens = switch (taskType) {
+
+            case TASK_DECOMPOSITION -> 4500;
+
+            case ARCHITECTURE_PLANNING -> 4000;
+
+            case CODE_GENERATION -> 4500;
+
+            default -> 2500;
+        };
+
+        log.info(
+                "Maximum output tokens for task {}: {}",
+                taskType,
+                maxOutputTokens
+        );
+
+        // Step 4: Get the appropriate system prompt
         String systemPrompt =
                 promptService.getSystemPrompt(taskType);
 
-        // Step 4: Create or retrieve conversation
+        // Step 5: Create or retrieve conversation
         Conversation conversation =
                 conversationService.getOrCreateConversation(
                         request.conversationId(),
@@ -81,11 +99,11 @@ public class AiService {
 
         log.info("Using conversation ID: {}", conversationId);
 
-        // Step 5: Retrieve previous conversation history
+        // Step 6: Retrieve previous conversation history
         List<com.arpit.agentdev.model.entity.Message> history =
                 conversationService.getMessages(conversationId);
 
-        // Step 6: Save the current user message
+        // Step 7: Save the current user message
         conversationService.saveMessage(
                 conversationId,
                 MessageRole.USER,
@@ -95,7 +113,7 @@ public class AiService {
                 null
         );
 
-        // Step 7: Build the AI prompt with conversation history
+        // Step 8: Build the AI prompt with conversation history
         List<org.springframework.ai.chat.messages.Message> promptMessages =
                 new ArrayList<>();
 
@@ -122,35 +140,63 @@ public class AiService {
         // Add current user message
         promptMessages.add(new UserMessage(request.message()));
 
-        log.info("Total messages sent to AI: {}", promptMessages.size());
+        log.info(
+                "Total messages sent to AI: {}",
+                promptMessages.size()
+        );
 
-        // Step 8: Generate response using selected model
+        // Step 9: Generate response using selected model
         org.springframework.ai.chat.model.ChatResponse modelResponse =
                 chatClient
                         .prompt()
                         .options(
                                 OllamaChatOptions.builder()
                                         .model(selectedModel)
+                                        .disableThinking()
                                         .numCtx(8192)
-                                        .numPredict(2500)
+                                        .numPredict(maxOutputTokens)
                         )
                         .messages(promptMessages)
                         .call()
                         .chatResponse();
 
-        // Step 9: Extract generated text
-        String aiResponse = modelResponse.getResult()
-                .getOutput()
-                .getText();
+        // Step 10: Extract generated text
+        String aiResponse = null;
 
-        log.info("AI response generated. Response length: {} characters",
-                aiResponse != null ? aiResponse.length() : 0);
+        if (modelResponse != null
+                && modelResponse.getResult() != null
+                && modelResponse.getResult().getOutput() != null) {
 
-        // Step 10: Extract actual token usage
+            aiResponse = modelResponse.getResult()
+                    .getOutput()
+                    .getText();
+        }
+
+        log.info(
+                "AI response generated. Response length: {} characters",
+                aiResponse != null ? aiResponse.length() : 0
+        );
+
+        // Step 11: Extract actual token usage
         TokenUsageResponse tokenUsage =
                 tokenUsageService.extractUsage(modelResponse);
 
-        // Step 11: Save assistant response
+        // Step 12: Validate AI response before saving
+        if (aiResponse == null || aiResponse.isBlank()) {
+
+            log.error(
+                    "AI returned an empty response. Model: {}, Task: {}, Tokens: {}",
+                    selectedModel,
+                    taskType,
+                    tokenUsage != null ? tokenUsage.totalTokens() : 0
+            );
+
+            throw new IllegalStateException(
+                    "AI generated an empty response. Please retry."
+            );
+        }
+
+        // Step 13: Save assistant response
         conversationService.saveMessage(
                 conversationId,
                 MessageRole.ASSISTANT,
@@ -160,10 +206,12 @@ public class AiService {
                 tokenUsage
         );
 
-        log.info("AI response generated successfully using model: {}",
-                selectedModel);
+        log.info(
+                "AI response generated successfully using model: {}",
+                selectedModel
+        );
 
-        // Step 12: Return structured response
+        // Step 14: Return structured response
         return new ChatResponse(
                 UUID.randomUUID().toString(),
                 conversationId,

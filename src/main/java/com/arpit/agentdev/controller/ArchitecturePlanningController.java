@@ -52,4 +52,20 @@ public class ArchitecturePlanningController {
         );
     }
 
+    // 4. Approve architecture plan
+    @PostMapping("/{planId}/approve")
+    public ArchitecturePlanResponse approveArchitecturePlan(
+            @PathVariable UUID planId) {
+
+        return architecturePlanningService.approveArchitecturePlan(planId);
+    }
+
+    // 5. Reject architecture plan
+    @PostMapping("/{planId}/reject")
+    public ArchitecturePlanResponse rejectArchitecturePlan(
+            @PathVariable UUID planId) {
+
+        return architecturePlanningService.rejectArchitecturePlan(planId);
+    }
+
 }

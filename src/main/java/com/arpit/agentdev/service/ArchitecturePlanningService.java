@@ -311,4 +311,60 @@ public class ArchitecturePlanningService {
         return mapToResponse(architecturePlan);
     }
 
+    // Approve generated architecture plan
+    public ArchitecturePlanResponse approveArchitecturePlan(UUID planId) {
+
+        ArchitecturePlan architecturePlan =
+                architecturePlanRepository.findById(planId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Architecture plan not found: " + planId
+                                )
+                        );
+
+        if (architecturePlan.getStatus() != ArchitecturePlanStatus.GENERATED) {
+            throw new IllegalStateException(
+                    "Only generated architecture plans can be approved."
+            );
+        }
+
+        architecturePlan.setStatus(ArchitecturePlanStatus.APPROVED);
+
+        ArchitecturePlan savedPlan =
+                architecturePlanRepository.save(architecturePlan);
+
+        log.info("Architecture plan approved: {}", savedPlan.getId());
+
+        return mapToResponse(savedPlan);
+    }
+
+
+    // Reject generated architecture plan
+    public ArchitecturePlanResponse rejectArchitecturePlan(UUID planId) {
+
+        ArchitecturePlan architecturePlan =
+                architecturePlanRepository.findById(planId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Architecture plan not found: " + planId
+                                )
+                        );
+
+        if (architecturePlan.getStatus() != ArchitecturePlanStatus.GENERATED) {
+            throw new IllegalStateException(
+                    "Only generated architecture plans can be rejected."
+            );
+        }
+
+        architecturePlan.setStatus(ArchitecturePlanStatus.REJECTED);
+
+        ArchitecturePlan savedPlan =
+                architecturePlanRepository.save(architecturePlan);
+
+        log.info("Architecture plan rejected: {}", savedPlan.getId());
+
+        return mapToResponse(savedPlan);
+    }
+
+
 }
