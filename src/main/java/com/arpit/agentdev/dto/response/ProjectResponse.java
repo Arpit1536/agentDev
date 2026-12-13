@@ -1,32 +1,23 @@
+
 package com.arpit.agentdev.dto.response;
 
-import com.arpit.agentdev.enums.ProjectStatus;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.arpit.agentdev.model.enums.ProjectStatus;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.UUID;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class ProjectResponse {
+public record ProjectResponse(
 
-    private Long id;
+        UUID id,
 
-    private String name;
+        String name,
 
-    private String description;
+        String description,
 
-    private ProjectStatus status;
+        ProjectStatus status,
 
-    private Long ownerId;
+        Instant createdAt,
 
-    private String ownerName;
+        Instant updatedAt
 
-    private LocalDateTime createdAt;
-
-    private LocalDateTime updatedAt;
-}
+) {}

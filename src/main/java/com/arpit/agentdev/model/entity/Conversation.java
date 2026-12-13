@@ -2,13 +2,23 @@
 package com.arpit.agentdev.model.entity;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.Instant;
 import java.util.UUID;
 
+@Getter
 @Entity
 @Table(name = "conversations")
 public class Conversation {
+
+    @Column(name = "project_id")
+    private UUID projectId;
+
+
+    public void setProjectId(UUID projectId) {
+        this.projectId = projectId;
+    }
 
     @Id
     private UUID id;
@@ -39,22 +49,6 @@ public class Conversation {
         if (updatedAt == null) {
             updatedAt = Instant.now();
         }
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 
     public void setUpdatedAt(Instant updatedAt) {
