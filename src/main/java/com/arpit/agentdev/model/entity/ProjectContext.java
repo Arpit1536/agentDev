@@ -3,10 +3,12 @@ package com.arpit.agentdev.model.entity;
 import com.arpit.agentdev.model.enums.ProjectContextType;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.Instant;
 import java.util.UUID;
 
+@Getter
 @Entity
 @Table(
         name = "project_contexts",
@@ -84,87 +86,40 @@ public class ProjectContext {
         this.updatedAt = Instant.now();
     }
 
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getProjectId() {
-        return projectId;
-    }
-
     public void setProjectId(UUID projectId) {
         this.projectId = projectId;
-    }
-
-    public ProjectContextType getContextType() {
-        return contextType;
     }
 
     public void setContextType(ProjectContextType contextType) {
         this.contextType = contextType;
     }
 
-    public String getTitle() {
-        return title;
-    }
-
     public void setTitle(String title) {
         this.title = title;
-    }
-
-    public String getContent() {
-        return content;
     }
 
     public void setContent(String content) {
         this.content = content;
     }
 
-    public String getSourceType() {
-        return sourceType;
-    }
-
     public void setSourceType(String sourceType) {
         this.sourceType = sourceType;
-    }
-
-    public UUID getSourceId() {
-        return sourceId;
     }
 
     public void setSourceId(UUID sourceId) {
         this.sourceId = sourceId;
     }
 
-    public Integer getImportance() {
-        return importance;
-    }
-
     public void setImportance(Integer importance) {
         this.importance = importance;
-    }
-
-    public Integer getTokenCount() {
-        return tokenCount;
     }
 
     public void setTokenCount(Integer tokenCount) {
         this.tokenCount = tokenCount;
     }
 
-    public boolean isActive() {
-        return active;
-    }
-
     public void setActive(boolean active) {
         this.active = active;
     }
 
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
 }
