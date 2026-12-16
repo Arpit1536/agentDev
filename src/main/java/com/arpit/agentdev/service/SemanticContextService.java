@@ -75,7 +75,7 @@ public class SemanticContextService {
             metadata.put("importance", context.getImportance());
 
             Document document = new Document(
-                    "context-" + context.getId(),
+                    context.getId().toString(),
                     content,
                     metadata
             );
@@ -98,7 +98,7 @@ public class SemanticContextService {
             metadata.put("version", memory.getVersion());
 
             Document document = new Document(
-                    "memory-" + memory.getId(),
+                    memory.getId().toString(),
                     memory.getContent(),
                     metadata
             );
@@ -133,9 +133,28 @@ public class SemanticContextService {
         // STORE DOCUMENTS IN PGVECTOR
         // ==========================================
 
-        vectorStore.add(documents);
+        try {
 
-        System.out.println("Vector indexing completed successfully.");
+            System.out.println(
+                    "Attempting to insert documents into PGVector..."
+            );
+
+            vectorStore.add(documents);
+
+            System.out.println(
+                    "Vector indexing completed successfully."
+            );
+
+        } catch (Exception e) {
+
+            System.err.println("Vector indexing failed!");
+            e.printStackTrace();
+
+            throw new RuntimeException(
+                    "Failed to index project context into PGVector",
+                    e
+            );
+        }
 
         return documents.size();
     }
@@ -161,7 +180,7 @@ public class SemanticContextService {
         SearchRequest searchRequest = SearchRequest.builder()
                 .query(request.query())
                 .topK(topK)
-                .similarityThreshold(0.60)
+                .similarityThreshold(0.05)
                 .filterExpression(filter)
                 .build();
 
