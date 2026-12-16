@@ -14,8 +14,7 @@ public class OllamaConfig {
     private static final Logger log = LoggerFactory.getLogger(OllamaConfig.class);
 
     @Bean
-    public ChatClient ollamaChatClient(ChatModel chatModel,
-            @Value("${spring.ai.ollama.chat.options.model:llama3.2}") String model) {
+    public ChatClient ollamaChatClient(ChatModel chatModel, @Value("${spring.ai.ollama.chat.model:qwen3.5:9b}") String model) {
         log.info("Configuring Ollama chat client with model '{}'", model);
         return ChatClient.builder(chatModel).build();
     }

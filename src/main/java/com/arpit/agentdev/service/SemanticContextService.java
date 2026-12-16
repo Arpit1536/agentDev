@@ -1,3 +1,4 @@
+
 package com.arpit.agentdev.service;
 
 import com.arpit.agentdev.dto.request.SemanticSearchRequest;
@@ -10,6 +11,7 @@ import com.arpit.agentdev.repository.ProjectMemoryRepository;
 import com.arpit.agentdev.repository.ProjectRepository;
 
 import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
@@ -24,17 +26,20 @@ import java.util.UUID;
 public class SemanticContextService {
 
     private final VectorStore vectorStore;
+    private final EmbeddingModel embeddingModel;
     private final ProjectRepository projectRepository;
     private final ProjectContextRepository contextRepository;
     private final ProjectMemoryRepository memoryRepository;
 
     public SemanticContextService(
             VectorStore vectorStore,
+            EmbeddingModel embeddingModel,
             ProjectRepository projectRepository,
             ProjectContextRepository contextRepository,
             ProjectMemoryRepository memoryRepository
     ) {
         this.vectorStore = vectorStore;
+        this.embeddingModel = embeddingModel;
         this.projectRepository = projectRepository;
         this.contextRepository = contextRepository;
         this.memoryRepository = memoryRepository;
@@ -105,8 +110,32 @@ public class SemanticContextService {
             return 0;
         }
 
-        // Spring AI generates embeddings and stores documents
+        // ==========================================
+        // EMBEDDING DIAGNOSTICS
+        // ==========================================
+
+        System.out.println("Starting vector indexing...");
+        System.out.println("Documents to index: " + documents.size());
+
+        System.out.println(
+                "Embedding model: " +
+                        embeddingModel.getClass().getName()
+        );
+
+        float[] testEmbedding =
+                embeddingModel.embed("Testing AgentDev embeddings");
+
+        System.out.println(
+                "Embedding dimensions: " + testEmbedding.length
+        );
+
+        // ==========================================
+        // STORE DOCUMENTS IN PGVECTOR
+        // ==========================================
+
         vectorStore.add(documents);
+
+        System.out.println("Vector indexing completed successfully.");
 
         return documents.size();
     }
