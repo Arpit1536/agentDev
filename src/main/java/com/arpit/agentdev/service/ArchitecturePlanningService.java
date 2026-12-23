@@ -6,11 +6,13 @@ import com.arpit.agentdev.dto.response.ChatResponse;
 import com.arpit.agentdev.dto.response.ArchitecturePlanResponse;
 
 import com.arpit.agentdev.model.entity.ArchitecturePlan;
+import com.arpit.agentdev.model.entity.Conversation;
 import com.arpit.agentdev.model.enums.AiTaskType;
 import com.arpit.agentdev.model.enums.ArchitecturePlanStatus;
 import com.arpit.agentdev.model.enums.RequirementStatus;
 
 import com.arpit.agentdev.repository.ArchitecturePlanRepository;
+import com.arpit.agentdev.repository.ConversationRepository;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -31,6 +33,7 @@ public class ArchitecturePlanningService {
     private final AiService aiService;
     private final RequirementService requirementService;
     private final ArchitecturePlanRepository architecturePlanRepository;
+    private final ConversationRepository conversationRepository;
     private final ObjectMapper objectMapper;
 
     // Constructor injection
@@ -38,11 +41,13 @@ public class ArchitecturePlanningService {
             AiService aiService,
             RequirementService requirementService,
             ArchitecturePlanRepository architecturePlanRepository,
+            ConversationRepository conversationRepository,
             ObjectMapper objectMapper) {
 
         this.aiService = aiService;
         this.requirementService = requirementService;
         this.architecturePlanRepository = architecturePlanRepository;
+        this.conversationRepository = conversationRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -79,24 +84,41 @@ public class ArchitecturePlanningService {
             );
         }
 
-        // Step 4: Build architecture planning prompt
+        // Step 4: Retrieve project ID through the conversation
+        UUID conversationId = requirementSession.conversationId();
+
+        Conversation conversation =
+                conversationRepository.findById(conversationId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Conversation not found: " + conversationId
+                                )
+                        );
+
+        UUID projectId = conversation.getProjectId();
+
+        log.info(
+                "Associated project ID for architecture planning: {}",
+                projectId
+        );
+
+        // Step 5: Build architecture planning prompt
         String architecturePrompt =
                 buildArchitecturePrompt(finalizedRequirements);
 
-        // Step 5: Create AI request
+        // Step 6: Create AI request
         ChatRequest chatRequest = new ChatRequest(
                 architecturePrompt,
                 AiTaskType.ARCHITECTURE_PLANNING,
-                null  // ISOLATION : This means architecture planning will
-                // start with a clean conversation instead of loading all 16 messages
-                // from requirement analysis.
+                null,       // Preserve clean conversation isolation
+                projectId   // Pass project context separately
         );
 
-        // Step 6: Generate architecture using existing AI service
+        // Step 7: Generate architecture using existing AI service
         ChatResponse chatResponse =
                 aiService.generateResponse(chatRequest);
 
-        // Step 7: Parse AI-generated JSON
+        // Step 8: Parse AI-generated JSON
         JsonNode architectureNode;
 
         try {
@@ -129,11 +151,11 @@ public class ArchitecturePlanningService {
             );
         }
 
-        // Step 8: Convert architecture JSON into a string
+        // Step 9: Convert architecture JSON into a string
         String architectureContent =
                 architectureNode.toString();
 
-        // Step 9: Create architecture plan entity
+        // Step 10: Create architecture plan entity
         ArchitecturePlan architecturePlan =
                 new ArchitecturePlan(requirementSessionId);
 
@@ -145,7 +167,7 @@ public class ArchitecturePlanningService {
                 ArchitecturePlanStatus.GENERATED
         );
 
-        // Step 10: Save architecture plan
+        // Step 11: Save architecture plan
         ArchitecturePlan savedPlan =
                 architecturePlanRepository.save(architecturePlan);
 
@@ -154,7 +176,7 @@ public class ArchitecturePlanningService {
                 savedPlan.getId()
         );
 
-        // Step 11: Return response DTO
+        // Step 12: Return response DTO
         return mapToResponse(savedPlan);
     }
 
@@ -276,8 +298,6 @@ public class ArchitecturePlanningService {
         );
     }
 
-
-
     // Retrieve architecture plan by ID
     public ArchitecturePlanResponse getArchitecturePlan(UUID planId) {
 
@@ -338,7 +358,6 @@ public class ArchitecturePlanningService {
         return mapToResponse(savedPlan);
     }
 
-
     // Reject generated architecture plan
     public ArchitecturePlanResponse rejectArchitecturePlan(UUID planId) {
 
@@ -365,6 +384,4 @@ public class ArchitecturePlanningService {
 
         return mapToResponse(savedPlan);
     }
-
-
 }

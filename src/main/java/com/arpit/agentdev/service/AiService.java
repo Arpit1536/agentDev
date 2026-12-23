@@ -35,6 +35,7 @@ public class AiService {
     private final ModelRouterService modelRouterService;
     private final TokenUsageService tokenUsageService;
     private final ConversationService conversationService;
+    private final ContextAssemblyService contextAssemblyService;
 
     // Constructor injection
     public AiService(
@@ -42,13 +43,15 @@ public class AiService {
             PromptService promptService,
             ModelRouterService modelRouterService,
             TokenUsageService tokenUsageService,
-            ConversationService conversationService) {
+            ConversationService conversationService,
+            ContextAssemblyService contextAssemblyService) {
 
         this.chatClient = chatClientBuilder.build();
         this.promptService = promptService;
         this.modelRouterService = modelRouterService;
         this.tokenUsageService = tokenUsageService;
         this.conversationService = conversationService;
+        this.contextAssemblyService = contextAssemblyService;
     }
 
     // Generate AI response
@@ -92,18 +95,33 @@ public class AiService {
         Conversation conversation =
                 conversationService.getOrCreateConversation(
                         request.conversationId(),
-                        request.message()
+                        request.message(),
+                        request.projectId()
                 );
 
         UUID conversationId = conversation.getId();
 
         log.info("Using conversation ID: {}", conversationId);
+        log.info("Associated project ID: {}", conversation.getProjectId());
 
-        // Step 6: Retrieve previous conversation history
+        // Step 6: Assemble relevant project context
+        String projectContext =
+                contextAssemblyService.assembleContext(
+                        conversation.getProjectId(),
+                        request.message(),
+                        taskType
+                );
+
+        log.info(
+                "Assembled project context length: {} characters",
+                projectContext.length()
+        );
+
+        // Step 7: Retrieve previous conversation history
         List<com.arpit.agentdev.model.entity.Message> history =
                 conversationService.getMessages(conversationId);
 
-        // Step 7: Save the current user message
+        // Step 8: Save the current user message
         conversationService.saveMessage(
                 conversationId,
                 MessageRole.USER,
@@ -113,14 +131,22 @@ public class AiService {
                 null
         );
 
-        // Step 8: Build the AI prompt with conversation history
+        // Step 9: Build the AI prompt with context and conversation history
         List<org.springframework.ai.chat.messages.Message> promptMessages =
                 new ArrayList<>();
 
         // Add system prompt
         promptMessages.add(new SystemMessage(systemPrompt));
 
-        // Add previous messages
+        // Add assembled project context when available
+        if (!projectContext.isBlank()) {
+
+            promptMessages.add(new SystemMessage(
+                    "PROJECT INFORMATION:\n" + projectContext
+            ));
+        }
+
+        // Add previous conversation messages
         for (com.arpit.agentdev.model.entity.Message message : history) {
 
             if (message.getRole() == MessageRole.USER) {
@@ -145,7 +171,7 @@ public class AiService {
                 promptMessages.size()
         );
 
-        // Step 9: Generate response using selected model
+        // Step 10: Generate response using selected model
         org.springframework.ai.chat.model.ChatResponse modelResponse =
                 chatClient
                         .prompt()
@@ -160,7 +186,7 @@ public class AiService {
                         .call()
                         .chatResponse();
 
-        // Step 10: Extract generated text
+        // Step 11: Extract generated text
         String aiResponse = null;
 
         if (modelResponse != null
@@ -177,11 +203,11 @@ public class AiService {
                 aiResponse != null ? aiResponse.length() : 0
         );
 
-        // Step 11: Extract actual token usage
+        // Step 12: Extract actual token usage
         TokenUsageResponse tokenUsage =
                 tokenUsageService.extractUsage(modelResponse);
 
-        // Step 12: Validate AI response before saving
+        // Step 13: Validate AI response before saving
         if (aiResponse == null || aiResponse.isBlank()) {
 
             log.error(
@@ -196,7 +222,7 @@ public class AiService {
             );
         }
 
-        // Step 13: Save assistant response
+        // Step 14: Save assistant response
         conversationService.saveMessage(
                 conversationId,
                 MessageRole.ASSISTANT,
@@ -211,7 +237,7 @@ public class AiService {
                 selectedModel
         );
 
-        // Step 14: Return structured response
+        // Step 15: Return structured response
         return new ChatResponse(
                 UUID.randomUUID().toString(),
                 conversationId,

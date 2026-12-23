@@ -2,7 +2,6 @@
 package com.arpit.agentdev.dto.request;
 
 import com.arpit.agentdev.model.enums.AiTaskType;
-
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -16,6 +15,9 @@ public record ChatRequest(
 
         AiTaskType taskType,
 
-        UUID conversationId
+        UUID conversationId,
 
-) {}
+        UUID projectId
+
+) {
+}

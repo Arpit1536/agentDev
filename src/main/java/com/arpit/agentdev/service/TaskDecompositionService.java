@@ -9,8 +9,10 @@ import com.arpit.agentdev.dto.response.TaskDecompositionPlanResponse;
 import com.arpit.agentdev.dto.response.TaskDependencyResponse;
 
 import com.arpit.agentdev.model.entity.ArchitecturePlan;
+import com.arpit.agentdev.model.entity.Conversation;
 import com.arpit.agentdev.model.entity.DevelopmentPhase;
 import com.arpit.agentdev.model.entity.DevelopmentTask;
+import com.arpit.agentdev.model.entity.RequirementSession;
 import com.arpit.agentdev.model.entity.TaskDecompositionPlan;
 import com.arpit.agentdev.model.entity.TaskDependency;
 
@@ -22,8 +24,10 @@ import com.arpit.agentdev.model.enums.TaskDecompositionStatus;
 import com.arpit.agentdev.model.enums.TaskPriority;
 
 import com.arpit.agentdev.repository.ArchitecturePlanRepository;
+import com.arpit.agentdev.repository.ConversationRepository;
 import com.arpit.agentdev.repository.DevelopmentPhaseRepository;
 import com.arpit.agentdev.repository.DevelopmentTaskRepository;
+import com.arpit.agentdev.repository.RequirementSessionRepository;
 import com.arpit.agentdev.repository.TaskDecompositionPlanRepository;
 import com.arpit.agentdev.repository.TaskDependencyRepository;
 
@@ -40,6 +44,8 @@ public class TaskDecompositionService {
 
     private final AiService aiService;
     private final ArchitecturePlanRepository architecturePlanRepository;
+    private final RequirementSessionRepository requirementSessionRepository;
+    private final ConversationRepository conversationRepository;
     private final TaskDecompositionPlanRepository planRepository;
     private final DevelopmentPhaseRepository phaseRepository;
     private final DevelopmentTaskRepository taskRepository;
@@ -50,6 +56,8 @@ public class TaskDecompositionService {
     public TaskDecompositionService(
             AiService aiService,
             ArchitecturePlanRepository architecturePlanRepository,
+            RequirementSessionRepository requirementSessionRepository,
+            ConversationRepository conversationRepository,
             TaskDecompositionPlanRepository planRepository,
             DevelopmentPhaseRepository phaseRepository,
             DevelopmentTaskRepository taskRepository,
@@ -59,6 +67,8 @@ public class TaskDecompositionService {
     ) {
         this.aiService = aiService;
         this.architecturePlanRepository = architecturePlanRepository;
+        this.requirementSessionRepository = requirementSessionRepository;
+        this.conversationRepository = conversationRepository;
         this.planRepository = planRepository;
         this.phaseRepository = phaseRepository;
         this.taskRepository = taskRepository;
@@ -105,10 +115,14 @@ public class TaskDecompositionService {
         String prompt =
                 buildTaskDecompositionPrompt(architectureContent);
 
+        // Retrieve project ID through the architecture plan.
+        UUID projectId = getProjectId(architecturePlanId);
+
         ChatRequest request = new ChatRequest(
                 prompt,
                 AiTaskType.TASK_DECOMPOSITION,
-                null
+                null,
+                projectId
         );
 
         ChatResponse aiResponse =
@@ -133,94 +147,130 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 2. BUILD AI PROMPT
+    // 2. RETRIEVE PROJECT ID
     // ---------------------------------------------------------
 
-    private String buildTaskDecompositionPrompt(
-            String architectureContent
-    ) {
+    private UUID getProjectId(UUID architecturePlanId) {
 
-        return """
-                You are AgentDev's Task Decomposition Engine.
+        ArchitecturePlan architecturePlan =
+                architecturePlanRepository.findById(architecturePlanId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Architecture plan not found"
+                                )
+                        );
 
-                Your responsibility is to convert the approved software
-                architecture into a detailed, executable development plan.
+        RequirementSession requirementSession =
+                requirementSessionRepository.findById(
+                        architecturePlan.getRequirementSessionId()
+                ).orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Requirement session not found"
+                        )
+                );
 
-                APPROVED ARCHITECTURE:
-                %s
+        Conversation conversation =
+                conversationRepository.findById(
+                        requirementSession.getConversationId()
+                ).orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Conversation not found"
+                        )
+                );
 
-                REQUIREMENTS:
-
-                1. Divide the project into logical development phases.
-                2. Each phase must contain clear, actionable development tasks.
-                3. Tasks must be small enough to implement and test independently.
-                4. Arrange tasks in a sensible implementation order.
-                5. Include backend, frontend, database, testing, security,
-                   deployment and documentation tasks wherever relevant.
-                6. Do not introduce technologies that contradict the approved
-                   architecture.
-                7. Every task must have a unique taskKey.
-                8. Use task keys in the format P1-T1, P1-T2, P2-T1, etc.
-                9. Dependencies must reference existing task keys.
-                10. A task must depend only on tasks that logically need to
-                    be completed before it.
-                11. Never create circular dependencies.
-                12. Do not make every task depend on the previous task.
-                13. Tasks without prerequisites must have an empty dependsOn array.
-                14. Estimate realistic implementation hours.
-                15. Avoid vague tasks such as "complete backend".
-                16. Do not duplicate tasks across phases.
-
-                PRIORITY VALUES:
-                LOW, MEDIUM, HIGH, CRITICAL
-
-                COMPLEXITY VALUES:
-                LOW, MEDIUM, HIGH
-
-                OUTPUT RULES:
-
-                Return ONLY valid JSON.
-                Do not use Markdown code fences.
-                Do not include explanations outside the JSON.
-                All fields shown in the schema are required.
-
-                REQUIRED JSON STRUCTURE:
-
-                {
-                  "planSummary": "Brief summary of the complete development plan",
-                  "phases": [
-                    {
-                      "name": "Phase name",
-                      "description": "What this phase accomplishes",
-                      "phaseOrder": 1,
-                      "tasks": [
-                        {
-                          "taskKey": "P1-T1",
-                          "title": "Task title",
-                          "description": "Detailed implementation instructions",
-                          "taskOrder": 1,
-                          "priority": "HIGH",
-                          "complexity": "MEDIUM",
-                          "estimatedHours": 5.0,
-                          "dependsOn": []
-                        }
-                      ]
-                    }
-                  ]
-                }
-
-                IMPORTANT:
-                - Return a complete JSON object.
-                - Include at least one phase and one task.
-                - Use numeric values for phaseOrder, taskOrder and estimatedHours.
-                - Ensure taskKey values are unique throughout the entire plan.
-                - Ensure all dependency references exist.
-                - Ensure the dependency graph is acyclic.
-                """.formatted(architectureContent);
+        return conversation.getProjectId();
     }
 
     // ---------------------------------------------------------
-    // 3. PARSE AI JSON
+    // 3. BUILD AI PROMPT
+    // ---------------------------------------------------------
+
+
+    private String buildTaskDecompositionPrompt(String architectureContent) {
+
+        return """
+            You are AgentDev's Task Decomposition Engine.
+
+            Convert the approved software architecture into a practical,
+            executable development plan.
+
+            APPROVED ARCHITECTURE:
+            %s
+
+            TASK DECOMPOSITION RULES:
+
+            1. Create 3 to 5 logical development phases.
+            2. Each phase should contain 3 to 5 actionable tasks.
+            3. Keep the total number of tasks between 10 and 20.
+            4. Arrange phases and tasks in implementation order.
+            5. Include relevant backend, frontend, database, testing,
+               security, deployment and documentation work.
+            6. Follow the approved architecture and technologies.
+            7. Do not invent unnecessary features.
+            8. Avoid duplicate or overly broad tasks.
+            9. Each task must be independently understandable.
+            10. Keep task descriptions concise (maximum 2 sentences).
+            11. Estimate realistic implementation hours.
+            12. Use unique task keys: P1-T1, P1-T2, P2-T1, etc.
+            13. Dependencies must reference existing task keys.
+            14. Tasks without prerequisites must have an empty dependsOn array.
+            15. Do not create circular dependencies.
+
+            PRIORITY VALUES:
+            LOW, MEDIUM, HIGH, CRITICAL
+
+            COMPLEXITY VALUES:
+            LOW, MEDIUM, HIGH
+
+            OUTPUT REQUIREMENTS:
+
+            Return ONLY valid JSON.
+            Do not use Markdown code fences.
+            Do not include explanations outside JSON.
+            Include every field in the schema.
+            Keep all descriptions concise.
+            Do not generate excessively detailed explanations.
+
+            REQUIRED JSON STRUCTURE:
+
+            {
+              "planSummary": "Brief summary of the development plan",
+              "phases": [
+                {
+                  "name": "Phase name",
+                  "description": "Brief phase objective",
+                  "phaseOrder": 1,
+                  "tasks": [
+                    {
+                      "taskKey": "P1-T1",
+                      "title": "Task title",
+                      "description": "Concise implementation instructions",
+                      "taskOrder": 1,
+                      "priority": "HIGH",
+                      "complexity": "MEDIUM",
+                      "estimatedHours": 5.0,
+                      "dependsOn": []
+                    }
+                  ]
+                }
+              ]
+            }
+
+            FINAL VALIDATION:
+
+            - Return a complete JSON object.
+            - Include at least one phase and one task.
+            - Use numeric values for phaseOrder, taskOrder and estimatedHours.
+            - Ensure task keys are unique.
+            - Ensure dependency references exist.
+            - Ensure dependencies are acyclic.
+            - Do not exceed 5 phases or 5 tasks per phase.
+            """.formatted(architectureContent);
+    }
+
+
+    // ---------------------------------------------------------
+    // 4. PARSE AI JSON
     // ---------------------------------------------------------
 
     private JsonNode parseJson(String response) {
@@ -263,7 +313,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 4. VALIDATE AND PARSE PLAN
+    // 5. VALIDATE AND PARSE PLAN
     // ---------------------------------------------------------
 
     private ParsedPlan parseAndValidatePlan(JsonNode root) {
@@ -444,7 +494,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 5. DEPENDENCY REFERENCE VALIDATION
+    // 6. DEPENDENCY REFERENCE VALIDATION
     // ---------------------------------------------------------
 
     private void validateDependencyReferences(
@@ -476,7 +526,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 6. CYCLE DETECTION USING KAHN'S ALGORITHM
+    // 7. CYCLE DETECTION USING KAHN'S ALGORITHM
     // ---------------------------------------------------------
 
     private void validateNoCycles(
@@ -580,7 +630,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 7. SAVE PLAN, PHASES, TASKS AND DEPENDENCIES
+    // 8. SAVE PLAN, PHASES, TASKS AND DEPENDENCIES
     // ---------------------------------------------------------
 
     private TaskDecompositionPlanResponse savePlan(
@@ -704,7 +754,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 8. BUILD RESPONSE DTO
+    // 9. BUILD RESPONSE DTO
     // ---------------------------------------------------------
 
     private TaskDecompositionPlanResponse buildPlanResponse(
@@ -793,7 +843,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 9. JSON VALIDATION HELPERS
+    // 10. JSON VALIDATION HELPERS
     // ---------------------------------------------------------
 
     private String requiredText(
@@ -877,7 +927,7 @@ public class TaskDecompositionService {
     }
 
     // ---------------------------------------------------------
-    // 10. INTERNAL RECORDS
+    // 11. INTERNAL RECORDS
     // ---------------------------------------------------------
 
     private record ParsedPlan(
@@ -903,10 +953,9 @@ public class TaskDecompositionService {
             List<String> dependsOn
     ) {}
 
-
     // ---------------------------------------------------------
-// 11. GET PLAN BY ID
-// ---------------------------------------------------------
+    // 12. GET PLAN BY ID
+    // ---------------------------------------------------------
 
     public TaskDecompositionPlanResponse getPlan(UUID planId) {
 
@@ -921,9 +970,9 @@ public class TaskDecompositionService {
         return loadPlanResponse(plan);
     }
 
-// ---------------------------------------------------------
-// 12. GET LATEST PLAN BY ARCHITECTURE PLAN ID
-// ---------------------------------------------------------
+    // ---------------------------------------------------------
+    // 13. GET LATEST PLAN BY ARCHITECTURE PLAN ID
+    // ---------------------------------------------------------
 
     public TaskDecompositionPlanResponse getLatestPlanByArchitecture(
             UUID architecturePlanId
@@ -943,9 +992,9 @@ public class TaskDecompositionService {
         return loadPlanResponse(plan);
     }
 
-// ---------------------------------------------------------
-// 13. APPROVE PLAN
-// ---------------------------------------------------------
+    // ---------------------------------------------------------
+    // 14. APPROVE PLAN
+    // ---------------------------------------------------------
 
     public TaskDecompositionPlanResponse approvePlan(UUID planId) {
 
@@ -970,9 +1019,9 @@ public class TaskDecompositionService {
         return loadPlanResponse(plan);
     }
 
-// ---------------------------------------------------------
-// 14. REJECT PLAN
-// ---------------------------------------------------------
+    // ---------------------------------------------------------
+    // 15. REJECT PLAN
+    // ---------------------------------------------------------
 
     public TaskDecompositionPlanResponse rejectPlan(UUID planId) {
 
@@ -997,9 +1046,9 @@ public class TaskDecompositionService {
         return loadPlanResponse(plan);
     }
 
-// ---------------------------------------------------------
-// 15. LOAD COMPLETE PLAN RESPONSE FROM DATABASE
-// ---------------------------------------------------------
+    // ---------------------------------------------------------
+    // 16. LOAD COMPLETE PLAN RESPONSE FROM DATABASE
+    // ---------------------------------------------------------
 
     private TaskDecompositionPlanResponse loadPlanResponse(
             TaskDecompositionPlan plan

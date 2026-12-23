@@ -8,6 +8,7 @@ import com.arpit.agentdev.model.enums.AiTaskType;
 import com.arpit.agentdev.model.enums.MessageRole;
 import com.arpit.agentdev.repository.ConversationRepository;
 import com.arpit.agentdev.repository.MessageRepository;
+import com.arpit.agentdev.repository.ProjectRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,30 +24,77 @@ public class ConversationService {
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final ProjectRepository projectRepository;
 
     // Constructor injection
     public ConversationService(
             ConversationRepository conversationRepository,
-            MessageRepository messageRepository) {
+            MessageRepository messageRepository,
+            ProjectRepository projectRepository) {
 
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.projectRepository = projectRepository;
+    }
+
+    // Original method retained for backward compatibility
+    @Transactional
+    public Conversation getOrCreateConversation(
+            UUID conversationId,
+            String firstMessage) {
+
+        return getOrCreateConversation(
+                conversationId,
+                firstMessage,
+                null
+        );
     }
 
     // Create a new conversation or retrieve an existing one
     @Transactional
     public Conversation getOrCreateConversation(
             UUID conversationId,
-            String firstMessage) {
+            String firstMessage,
+            UUID projectId) {
+
+        // Validate project if projectId is provided
+        if (projectId != null &&
+                !projectRepository.existsById(projectId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Project not found"
+            );
+        }
 
         // Continue existing conversation
         if (conversationId != null) {
 
-            return conversationRepository.findById(conversationId)
+            Conversation conversation = conversationRepository
+                    .findById(conversationId)
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
                             "Conversation not found"
                     ));
+
+            // Associate project if conversation has no project yet
+            if (projectId != null) {
+
+                if (conversation.getProjectId() == null) {
+
+                    conversation.setProjectId(projectId);
+                    conversationRepository.save(conversation);
+
+                } else if (!conversation.getProjectId().equals(projectId)) {
+
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Conversation is already associated with another project"
+                    );
+                }
+            }
+
+            return conversation;
         }
 
         // Create a new conversation
@@ -60,6 +108,9 @@ public class ConversationService {
                 UUID.randomUUID(),
                 title
         );
+
+        // Associate project with the new conversation
+        conversation.setProjectId(projectId);
 
         return conversationRepository.save(conversation);
     }

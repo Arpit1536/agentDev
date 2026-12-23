@@ -8,8 +8,11 @@ import com.arpit.agentdev.dto.response.ChatResponse;
 import com.arpit.agentdev.dto.response.RequirementAnalysisResponse;
 import com.arpit.agentdev.dto.response.RequirementSessionResponse;
 
+import com.arpit.agentdev.model.entity.Conversation;
 import com.arpit.agentdev.model.enums.AiTaskType;
 import com.arpit.agentdev.model.enums.RequirementStatus;
+
+import com.arpit.agentdev.repository.ConversationRepository;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -30,16 +33,19 @@ public class RequirementAnalysisService {
 
     private final AiService aiService;
     private final RequirementService requirementService;
+    private final ConversationRepository conversationRepository;
     private final ObjectMapper objectMapper;
 
     // Constructor injection
     public RequirementAnalysisService(
             AiService aiService,
             RequirementService requirementService,
+            ConversationRepository conversationRepository,
             ObjectMapper objectMapper) {
 
         this.aiService = aiService;
         this.requirementService = requirementService;
+        this.conversationRepository = conversationRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -49,6 +55,12 @@ public class RequirementAnalysisService {
 
         log.info("Starting requirement analysis for conversation: {}",
                 request.conversationId());
+
+        // Retrieve the project associated with this conversation
+        UUID projectId = getProjectId(request.conversationId());
+
+        log.info("Associated project ID for requirement analysis: {}",
+                projectId);
 
         // Create a new requirement session
         RequirementSessionResponse session =
@@ -61,7 +73,8 @@ public class RequirementAnalysisService {
         return analyze(
                 session.id(),
                 request.conversationId(),
-                request.initialDescription()
+                request.initialDescription(),
+                projectId
         );
     }
 
@@ -84,19 +97,39 @@ public class RequirementAnalysisService {
             );
         }
 
+        // Retrieve the project associated with this conversation
+        UUID projectId = getProjectId(request.conversationId());
+
+        log.info("Associated project ID for requirement analysis: {}",
+                projectId);
+
         // Send the user's answer to the AI
         return analyze(
                 sessionId,
                 request.conversationId(),
-                request.answer()
+                request.answer(),
+                projectId
         );
+    }
+
+    // Retrieve project ID from the conversation
+    private UUID getProjectId(UUID conversationId) {
+
+        Conversation conversation = conversationRepository
+                .findById(conversationId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Conversation not found: " + conversationId
+                ));
+
+        return conversation.getProjectId();
     }
 
     // Step 3: Perform AI-based requirement analysis
     private RequirementAnalysisResponse analyze(
             UUID sessionId,
             UUID conversationId,
-            String userMessage) {
+            String userMessage,
+            UUID projectId) {
 
         // Prepare instructions for structured AI output
         String analysisPrompt = userMessage + """
@@ -178,13 +211,21 @@ public class RequirementAnalysisService {
                     the conversation history.
                 """;
 
-        // Call existing AI service
+        // Create AI request with project-aware context retrieval
         ChatRequest chatRequest = new ChatRequest(
                 analysisPrompt,
                 AiTaskType.REQUIREMENT_ANALYSIS,
-                conversationId
+                conversationId,
+                projectId
         );
 
+        log.info(
+                "Starting AI requirement analysis. Session: {}, Project: {}",
+                sessionId,
+                projectId
+        );
+
+        // Call existing AI service
         ChatResponse chatResponse =
                 aiService.generateResponse(chatRequest);
 
