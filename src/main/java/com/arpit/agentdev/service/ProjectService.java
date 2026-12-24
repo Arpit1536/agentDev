@@ -17,21 +17,31 @@ import java.util.UUID;
 public class ProjectService {
 
     private final ProjectRepository projectRepository;
+    private final WorkspacePathService workspacePathService;
 
-    public ProjectService(ProjectRepository projectRepository) {
+    // Constructor injection
+    public ProjectService(
+            ProjectRepository projectRepository,
+            WorkspacePathService workspacePathService
+    ) {
         this.projectRepository = projectRepository;
+        this.workspacePathService = workspacePathService;
     }
 
-    // Create project
+    // 1. Create a new project and its local workspace
     @Transactional
     public ProjectResponse createProject(ProjectCreateRequest request) {
 
-        if (projectRepository.existsByNameIgnoreCase(request.name().trim())) {
+        // 1.1 Check whether a project with the same name exists
+        if (projectRepository.existsByNameIgnoreCase(
+                request.name().trim()
+        )) {
             throw new IllegalArgumentException(
                     "A project with this name already exists"
             );
         }
 
+        // 1.2 Create the project entity
         Project project = new Project(
                 request.name().trim(),
                 request.description()
@@ -39,10 +49,20 @@ public class ProjectService {
 
         project.setStatus(ProjectStatus.ACTIVE);
 
-        return mapToResponse(projectRepository.save(project));
+        // 1.3 Create a local workspace directory for the project
+        String workspacePath =
+                workspacePathService.createWorkspace(project.getName());
+
+        // 1.4 Associate the workspace path with the project
+        project.setWorkspacePath(workspacePath);
+
+        // 1.5 Save the project in the database
+        Project savedProject = projectRepository.save(project);
+
+        return mapToResponse(savedProject);
     }
 
-    // Get project by ID
+    // 2. Retrieve a project using its ID
     @Transactional(readOnly = true)
     public ProjectResponse getProject(UUID projectId) {
 
@@ -51,7 +71,7 @@ public class ProjectService {
         return mapToResponse(project);
     }
 
-    // Get all active projects
+    // 3. Retrieve all active projects
     @Transactional(readOnly = true)
     public List<ProjectResponse> getActiveProjects() {
 
@@ -62,7 +82,7 @@ public class ProjectService {
                 .toList();
     }
 
-    // Archive project
+    // 4. Archive a project
     @Transactional
     public ProjectResponse archiveProject(UUID projectId) {
 
@@ -73,7 +93,7 @@ public class ProjectService {
         return mapToResponse(projectRepository.save(project));
     }
 
-    // Shared project validation
+    // 5. Retrieve and validate a project entity
     public Project getProjectEntity(UUID projectId) {
 
         if (projectId == null) {
@@ -90,6 +110,7 @@ public class ProjectService {
                 );
     }
 
+    // 6. Convert Project entity into ProjectResponse DTO
     private ProjectResponse mapToResponse(Project project) {
 
         return new ProjectResponse(

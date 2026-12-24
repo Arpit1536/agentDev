@@ -1,3 +1,4 @@
+
 package com.arpit.agentdev.model.entity;
 
 import com.arpit.agentdev.model.enums.ProjectStatus;
@@ -25,6 +26,10 @@ public class Project {
     @Column(nullable = false, length = 30)
     private ProjectStatus status;
 
+    // Stores the local filesystem path of this project
+    @Column(name = "workspace_path", length = 1000)
+    private String workspacePath;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -41,6 +46,7 @@ public class Project {
         this.status = ProjectStatus.ACTIVE;
     }
 
+    // 1. Set creation and update timestamps before insertion
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -48,10 +54,13 @@ public class Project {
         this.updatedAt = now;
     }
 
+    // 2. Update modification timestamp before updating the entity
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
     }
+
+    // 3. Getters and setters
 
     public UUID getId() {
         return id;
@@ -83,6 +92,14 @@ public class Project {
 
     public void setStatus(ProjectStatus status) {
         this.status = status;
+    }
+
+    public String getWorkspacePath() {
+        return workspacePath;
+    }
+
+    public void setWorkspacePath(String workspacePath) {
+        this.workspacePath = workspacePath;
     }
 
     public Instant getCreatedAt() {
